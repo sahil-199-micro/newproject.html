@@ -1,0 +1,325 @@
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cricket Analytics Pro</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin:0;
+    font-family: Arial;
+    background: linear-gradient(270deg,#020617,#0f172a,#020617);
+    background-size: 600% 600%;
+    animation: gradientMove 10s ease infinite;
+    color:white;
+}
+
+@keyframes gradientMove {
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+}
+
+/* NAV */
+nav {
+    background:rgba(0,0,0,0.9);
+    padding:12px;
+    text-align:center;
+    box-shadow:0 0 15px gold;
+}
+nav button {
+    background:none;
+    border:none;
+    color:gold;
+    margin:10px;
+    font-size:16px;
+    cursor:pointer;
+}
+nav button:hover { text-shadow:0 0 10px gold; }
+
+/* SECTIONS */
+.section { display:none; padding:20px;}
+.active { display:block; animation:fade 0.5s;}
+@keyframes fade {
+    from{opacity:0; transform:translateY(10px);}
+    to{opacity:1;}
+}
+
+/* HOME */
+#home {
+    min-height:90vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+}
+
+/* CARD */
+.card {
+    background:rgba(30,41,59,0.8);
+    padding:15px;
+    margin:10px;
+    border-radius:12px;
+    backdrop-filter: blur(8px);
+    box-shadow:0 0 15px rgba(255,215,0,0.15);
+    transition:0.3s;
+}
+.card:hover {
+    transform:translateY(-5px);
+    box-shadow:0 0 25px rgba(255,215,0,0.4);
+}
+
+/* INPUT */
+input, select {
+    padding:10px;
+    margin:5px;
+    border-radius:6px;
+    border:none;
+}
+
+/* BUTTON */
+.main-btn {
+    padding:10px 15px;
+    margin:5px;
+    background:gold;
+    border:none;
+    cursor:pointer;
+    border-radius:6px;
+    font-weight:bold;
+}
+.main-btn:hover {
+    background:#ffd700;
+    transform:scale(1.05);
+}
+
+/* WORD CLOUD */
+.word {
+    display:inline-block;
+    background:gold;
+    color:black;
+    padding:5px 10px;
+    margin:5px;
+    border-radius:20px;
+    font-weight:bold;
+    transition:0.2s;
+}
+.word:hover { transform:scale(1.2); }
+
+/* WATERMARK */
+.watermark {
+    position:fixed;
+    bottom:10px;
+    right:10px;
+    font-size:12px;
+    opacity:0.6;
+}
+</style>
+</head>
+
+<body>
+
+<nav>
+<button onclick="show('home')">Home</button>
+<button onclick="show('players')">Players</button>
+<button onclick="show('compare')">Compare</button>
+<button onclick="show('analysis')">Analysis</button>
+</nav>
+
+<!-- HOME -->
+<div id="home" class="section active">
+<h1 style="font-size:42px; color:gold;">🏏 Cricket Analytics</h1>
+<p style="font-size:18px;">Compare top players using stats and AI logic</p>
+<button onclick="show('compare')" class="main-btn">Start Comparing</button>
+</div>
+
+<!-- PLAYERS -->
+<div id="players" class="section">
+<h2>Top 20 Players</h2>
+<input type="text" id="search" placeholder="Search...">
+<div id="playerList"></div>
+</div>
+
+<!-- COMPARE -->
+<div id="compare" class="section">
+<h2>Compare Players</h2>
+
+<select id="p1"></select>
+<select id="p2"></select>
+
+<button onclick="compare()" class="main-btn">Compare</button>
+
+<h3 id="winner"></h3>
+
+<canvas id="chart"></canvas>
+</div>
+
+<!-- ANALYSIS -->
+<div id="analysis" class="section">
+<h2>📊 Cricket Insights Dashboard</h2>
+
+<div class="card">
+<h3>Select Analysis Type</h3>
+<button onclick="loadAnalysis('batting')" class="main-btn">Batting Power</button>
+<button onclick="loadAnalysis('consistency')" class="main-btn">Consistency</button>
+<button onclick="loadAnalysis('impact')" class="main-btn">Match Impact</button>
+</div>
+
+<div class="card">
+<canvas id="analysisChart"></canvas>
+</div>
+
+<div class="card">
+<h3>Word Cloud</h3>
+<div id="cloud"></div>
+</div>
+
+<div class="card">
+<h3>AI Insight</h3>
+<p id="insightText">Click a button to see insights...</p>
+</div>
+</div>
+
+<div class="watermark">Made by Omkar 🚀</div>
+
+<script>
+
+// DATA
+const players = [
+{name:"Sachin Tendulkar",runs:34357,avg:45,sr:67},
+{name:"Virat Kohli",runs:25000,avg:48,sr:90},
+{name:"Rohit Sharma",runs:18000,avg:48,sr:88},
+{name:"Ricky Ponting",runs:27483,avg:42,sr:80},
+{name:"Kumar Sangakkara",runs:28016,avg:42,sr:78},
+{name:"Brian Lara",runs:22358,avg:43,sr:79},
+{name:"Jacques Kallis",runs:25534,avg:44,sr:72},
+{name:"Rahul Dravid",runs:24208,avg:42,sr:71},
+{name:"Joe Root",runs:19000,avg:50,sr:82},
+{name:"AB de Villiers",runs:20014,avg:50,sr:101},
+{name:"Steve Smith",runs:16000,avg:48,sr:82},
+{name:"Kane Williamson",runs:18000,avg:47,sr:81},
+{name:"Hashim Amla",runs:18672,avg:46,sr:88},
+{name:"Alastair Cook",runs:15737,avg:45,sr:46},
+{name:"Sunil Gavaskar",runs:13214,avg:46,sr:66},
+{name:"Viv Richards",runs:15261,avg:47,sr:90},
+{name:"Mahela Jayawardene",runs:25957,avg:39,sr:70},
+{name:"Inzamam-ul-Haq",runs:20580,avg:39,sr:74},
+{name:"Younis Khan",runs:17790,avg:40,sr:65},
+{name:"Ross Taylor",runs:18199,avg:44,sr:83}
+];
+
+// NAV
+function show(id){
+document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+}
+
+// LOAD PLAYERS
+const list=document.getElementById("playerList");
+function loadPlayers(data){
+list.innerHTML="";
+data.forEach(p=>{
+let div=document.createElement("div");
+div.className="card";
+div.innerHTML=`<h3>${p.name}</h3>Runs:${p.runs} | Avg:${p.avg} | SR:${p.sr}`;
+list.appendChild(div);
+});
+}
+loadPlayers(players);
+
+// SEARCH
+document.getElementById("search").addEventListener("input",function(){
+let val=this.value.toLowerCase();
+loadPlayers(players.filter(p=>p.name.toLowerCase().includes(val)));
+});
+
+// SELECT
+const p1=document.getElementById("p1");
+const p2=document.getElementById("p2");
+
+players.forEach(p=>{
+p1.add(new Option(p.name,p.name));
+p2.add(new Option(p.name,p.name));
+});
+
+// COMPARE
+let chart;
+
+function compare(){
+let a=players.find(p=>p.name===p1.value);
+let b=players.find(p=>p.name===p2.value);
+
+let scoreA=a.runs/1000 + a.avg*2 + a.sr;
+let scoreB=b.runs/1000 + b.avg*2 + b.sr;
+
+document.getElementById("winner").innerText="🏆 Winner: "+(scoreA>scoreB?a.name:b.name);
+
+if(chart) chart.destroy();
+
+chart=new Chart(document.getElementById("chart"),{
+type:'bar',
+data:{
+labels:["Runs","Avg","SR"],
+datasets:[
+{label:a.name,data:[a.runs,a.avg,a.sr]},
+{label:b.name,data:[b.runs,b.avg,b.sr]}
+]
+}
+});
+}
+
+// ANALYSIS
+let analysisChart;
+
+function loadAnalysis(type){
+
+let labels = players.map(p=>p.name.slice(0,5));
+let data=[], words=[], insight="";
+
+if(analysisChart) analysisChart.destroy();
+
+if(type==="batting"){
+data = players.map(p=>p.sr);
+words = ["Aggressive","Power","Sixes","Strike"];
+insight="Modern players dominate with high strike rates.";
+}
+
+if(type==="consistency"){
+data = players.map(p=>p.avg);
+words = ["Stable","Reliable","Focus","Technique"];
+insight="Consistency defines great players like Sachin.";
+}
+
+if(type==="impact"){
+data = players.map(p=>p.runs);
+words = ["Legend","Runs","Hero","Match Winner"];
+insight="Total runs reflect long-term greatness.";
+}
+
+analysisChart=new Chart(document.getElementById("analysisChart"),{
+type:'line',
+data:{labels:labels,datasets:[{label:type,data:data}]}
+});
+
+let cloud=document.getElementById("cloud");
+cloud.innerHTML="";
+
+words.forEach(w=>{
+let span=document.createElement("span");
+span.className="word";
+span.style.fontSize=(Math.random()*20+14)+"px";
+span.innerText=w;
+cloud.appendChild(span);
+});
+
+document.getElementById("insightText").innerText=insight;
+
+}
+
+</script>
+
+</body>
+</html>
